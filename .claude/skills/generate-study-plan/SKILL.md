@@ -1,6 +1,6 @@
 ---
 name: generate-study-plan
-description: Use when a child brings a topic to learn in workspace/ and the topic folder has no plan.md yet. Generates the full study material split into small blocks, control questions per block, and a progress-tracked study plan in the topic folder.
+description: Use when a topic folder in workspace/ has no plan.md yet — a topic the child brought or an item chosen from the daily EduPage agenda (test, bad grade, learning ahead). Generates the full study material split into small blocks, control questions per block, and a progress-tracked study plan in the topic folder.
 ---
 
 # Генерация учебного плана
@@ -12,7 +12,11 @@ description: Use when a child brings a topic to learn in workspace/ and the topi
 ## Входные данные
 
 - Папка темы в `workspace/` (уже разобранная по правилам `CLAUDE.md`).
-- Файлы ребёнка в ней: вопрос, картинки из учебника, PDF — что угодно.
+- Одно из двух (или оба):
+  - **файлы ребёнка** в папке: вопрос, картинки из учебника, PDF — что угодно;
+  - **пункт повестки** из скилла `daily-agenda`: тип (`exam` / `bad_grade` /
+    `ahead_weak_subject`), предмет, тема, дата, источники, темы связанных домашек.
+    Файлов ребёнка тогда может не быть.
 - **Сгенерированные файлы входными данными не являются** (см. «Метка» ниже).
 
 ## Шаги
@@ -21,6 +25,17 @@ description: Use when a child brings a topic to learn in workspace/ and the topi
 
 Прочитай все файлы ребёнка в папке темы (картинки и PDF тоже). Определи тему, её объём
 и что именно ребёнок хочет выучить. Если непонятно — спроси ребёнка.
+
+Тема из повестки:
+
+- **Контрольная (`exam`)** — объём под дату контрольной: план должен успеть до неё
+  (если до неё 1–2 дня — только самое важное, что точно будет на проверке). Спроси
+  ребёнка, что учитель говорил о контрольной и что проходили.
+- **Плохая оценка (`bad_grade`)** — сначала спроси ребёнка, что было на проверке и что не
+  получилось; план строй вокруг этих ошибок, потом закрепление всей темы.
+- **Опережение (`ahead_weak_subject`)** — тема следующей недели: из домашки или из
+  тематического плана в `materials/`.
+- Домашку **не решай** и в план не включай её задания — только тему.
 
 ### 2. Поискать в `materials/`
 
@@ -41,7 +56,7 @@ description: Use when a child brings a topic to learn in workspace/ and the topi
   или диктаторским режимом.
 - **Никакой конспирологии.** Только проверенные факты.
 - Источники — только надёжные ресурсы демократических стран.
-- Использованные внешние источники перечисли в `plan.md`.
+- Использованные внешние источники перечисли в строке `Материалы:` шапки `plan.md`.
 
 ### 4. Разбить на блоки
 
@@ -66,8 +81,12 @@ description: Use when a child brings a topic to learn in workspace/ and the topi
 
 - Дата создания: ГГГГ-ММ-ДД
 - Язык: <язык занятий>
-- Входные файлы: <список файлов ребёнка>
-- Источники: <materials/…, внешние ссылки>
+- Источник: <источники пункта повестки через « | », например edupage:grade:123 | edupage:exam:456; своя тема ребёнка — child>
+- Предмет: <краткое имя предмета EduPage, например Čj; если неизвестно — не писать строку>
+- Срок: <ГГГГ-ММ-ДД — дата контрольной; если нет — не писать строку>
+- Где остановились: ещё не начинали
+- Входные файлы: <список файлов ребёнка, если есть>
+- Материалы: <materials/…, внешние ссылки>
 
 ## Прогресс
 
