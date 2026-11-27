@@ -60,6 +60,12 @@ class TopicFolder:
 
 
 @dataclass(frozen=True)
+class HomeworkTopic:
+    source: str  # edupage:homework:<id>
+    topic: str
+
+
+@dataclass(frozen=True)
 class AgendaItem:
     priority: int
     kind: ItemKind
@@ -69,7 +75,7 @@ class AgendaItem:
     sources: tuple[str, ...]
     state: ItemState
     folder: str | None
-    homework_topics: tuple[str, ...] = ()
+    homework_topics: tuple[HomeworkTopic, ...] = ()
 
 
 def _jsonable(value: Any) -> Any:
