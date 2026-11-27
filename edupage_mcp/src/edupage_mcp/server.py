@@ -61,6 +61,9 @@ class EdupageTools:
         self._now = now
         self._client: _Client | None = None
         self._cached: tuple[datetime, Snapshot] | None = None
+        # A non-retryable failure (wrong password...) and the credentials file
+        # mtime it happened with: no new login until the parent saves the file.
+        self._blocked: tuple[str, int | None] | None = None
         # Tools run in worker threads; one EduPage login at a time.
         self._lock = threading.Lock()
 
@@ -76,11 +79,29 @@ class EdupageTools:
         creds = load_credentials(self._root / "child_info" / "edupage.env")
         return EdupageClient(creds, self._config())
 
+    def _credentials_mtime(self) -> int | None:
+        try:
+            return (self._root / "child_info" / "edupage.env").stat().st_mtime_ns
+        except OSError:
+            return None
+
+    @staticmethod
+    def _edupage_tool_error(message: str) -> ToolError:
+        return ToolError(
+            f"EduPage сейчас недоступен или изменился ({message}). Работай по незаконченным "
+            "темам из workspace/ и по темам ребёнка; родителю покажи эту ошибку."
+        )
+
     def _snapshot(self) -> Snapshot:
         with self._lock:
             now = self._now()
             if self._cached and now - self._cached[0] < CACHE_TTL:
                 return self._cached[1]
+            if self._blocked:
+                message, mtime = self._blocked
+                if mtime == self._credentials_mtime():
+                    raise self._edupage_tool_error(message)
+                self._blocked = None
             try:
                 if self._client is None:
                     self._client = self._factory()
@@ -98,10 +119,9 @@ class EdupageTools:
             except EdupageError as e:
                 # Rebuild the client next time: the parent may have fixed the file.
                 self._client = None
-                raise ToolError(
-                    f"EduPage сейчас недоступен или изменился ({e}). Работай по незаконченным "
-                    "темам из workspace/ и по темам ребёнка; родителю покажи эту ошибку."
-                ) from None
+                if not e.retryable:
+                    self._blocked = (str(e), self._credentials_mtime())
+                raise self._edupage_tool_error(str(e)) from None
             self._cached = (now, snap)
             return snap
 
@@ -189,7 +209,7 @@ def build_server(tools: EdupageTools) -> MCPServer:
 
     @server.tool(annotations=_READ_ONLY)
     def get_homework(subject: str | None = None, since: str | None = None) -> dict[str, Any]:
-        """Homework from the last ~month; `topic` is null when it only lists exercises.
+        """Homework from the last 60 days; `topic` is null when it only lists exercises.
         Homework is a hint about the current topic only — never solve it for the child."""
         return tools.get_homework(subject, since)
 

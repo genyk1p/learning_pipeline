@@ -138,7 +138,29 @@ def build_agenda(
 
     order = {id(item): n for n, item in enumerate(items)}
     items.sort(key=lambda i: (i.priority, order[id(i)]))
-    return Agenda(today=today, items=items, averages=averages)
+    return Agenda(today=today, items=_one_item_per_folder(items), averages=averages)
+
+
+def _one_item_per_folder(items: list[AgendaItem]) -> list[AgendaItem]:
+    """A folder covering several items (a test and a bad grade on one topic) is
+    shown once, at its most urgent item, with all sources."""
+    result: list[AgendaItem] = []
+    by_folder: dict[str, int] = {}
+    for item in items:
+        if item.folder is None:
+            result.append(item)
+        elif item.folder not in by_folder:
+            by_folder[item.folder] = len(result)
+            result.append(item)
+        else:
+            n = by_folder[item.folder]
+            first = result[n]
+            sources = tuple(dict.fromkeys(first.sources + item.sources))
+            result[n] = AgendaItem(
+                first.priority, first.kind, first.subject, first.topic, first.date, sources,
+                first.state, first.folder, first.homework_topics,
+            )
+    return result
 
 
 def _with_folder(item: AgendaItem, path: str) -> AgendaItem:

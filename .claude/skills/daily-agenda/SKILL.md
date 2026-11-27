@@ -14,7 +14,8 @@ description: Use at the start of every child session (after the role question, o
 
 Вызови `mcp__edupage__get_agenda` (без параметров).
 
-- **Любая ошибка** (в том числе «позови родителя») — по `CLAUDE.md` («Пайплайн
+- **Любая ошибка** (в том числе «позови родителя») **или инструмента `get_agenda` нет**
+  (MCP-сервер не подключён) — по `CLAUDE.md` («Пайплайн
   обучения», п. 6): коротко по-чешски («Školní systém teď neodpovídá, pojďme pokračovat
   v tom, co jsme rozdělali.»), дальше — незаконченные темы из `workspace/` и темы ребёнка.
   Занятия не прекращай.
@@ -24,7 +25,9 @@ description: Use at the start of every child session (after the role question, o
 
 Пункты уже отсортированы по приоритету. Для каждого:
 
-- `exam` — контрольная по слабому предмету: тема — `topic`, дата — `date`.
+- `exam` — контрольная по слабому предмету: тема — `topic`, дата — `date`. Если все её
+  `sources` — `edupage:homework:*` (контрольная найдена только в тексте домашки), это
+  догадка: при показе спроси ребёнка, правда ли будет контрольная и когда.
 - `bad_grade` — плохая оценка: тема — `topic` (название оценки), дата оценки — `date`.
 - `ahead_weak_subject` — опережение по слабому предмету. Тему выбери сам:
   1. из `homework_topics` (что сейчас проходят);

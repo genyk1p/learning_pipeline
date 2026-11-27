@@ -308,3 +308,20 @@ def test_warnings_in_snapshot():
     events = [ev(6, "event", {"typ": "sexam", "subjectid": "-1", "name": "Rod"})]
     snap = EdupageClient(CREDS, AgendaConfig(), factory_from(FakeEdupage(events=events))).fetch()
     assert len(snap.warnings) == 1
+
+
+def test_fatal_errors_marked_not_retryable():
+    from edupage_api.exceptions import BadCredentialsException
+
+    client = EdupageClient(CREDS, AgendaConfig(), factory_from(FakeEdupage(fail_login=BadCredentialsException())))
+    with pytest.raises(EdupageError) as e:
+        client.fetch()
+    assert e.value.retryable is False
+
+
+def test_transient_errors_marked_retryable():
+    client = EdupageClient(CREDS, AgendaConfig(), factory_from(FakeEdupage(fail_grades=True),
+                                                                FakeEdupage(fail_grades=True)))
+    with pytest.raises(EdupageError) as e:
+        client.fetch()
+    assert e.value.retryable is True

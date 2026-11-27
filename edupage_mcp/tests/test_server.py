@@ -183,3 +183,31 @@ def test_unreadable_credentials_file_becomes_tool_error(root):
     tools = EdupageTools(root, client_factory=boom)
     with pytest.raises(ToolError, match="edupage.env"):
         tools.get_agenda()
+
+
+def test_wrong_password_not_retried_until_file_changes(root):
+    env = root / "child_info" / "edupage.env"
+    env.parent.mkdir()
+    env.write_text("x", encoding="utf-8")
+    bad = FakeClient(error=EdupageError("wrong EduPage username or password", retryable=False))
+    good = FakeClient()
+    clients = [bad, good]
+    tools = EdupageTools(root, client_factory=lambda: clients.pop(0))
+    with pytest.raises(ToolError):
+        tools.get_agenda()
+    with pytest.raises(ToolError, match="username or password"):
+        tools.get_agenda()
+    assert bad.calls == 1  # no second login with the same wrong password
+    import os
+    st = env.stat()
+    os.utime(env, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000_000))  # parent saved the file
+    assert tools.get_agenda()["today"]
+    assert good.calls == 1
+
+
+def test_transient_error_is_retried_on_next_call(root):
+    clients = [FakeClient(error=EdupageError("ConnectionError: timeout")), FakeClient()]
+    tools = EdupageTools(root, client_factory=lambda: clients.pop(0))
+    with pytest.raises(ToolError):
+        tools.get_agenda()
+    assert tools.get_agenda()["today"]

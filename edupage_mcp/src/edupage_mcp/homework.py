@@ -13,6 +13,8 @@ _CHANGED_PREFIX = re.compile(r"^\s*Změněné:\s*", re.IGNORECASE)
 _EXAM_WORD = re.compile(r"\b(test\w*|písemk\w*|prověrk\w*|diktát\w*)\b", re.IGNORECASE)
 _DATE_IN_TEXT = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.")
 _WORD = re.compile(r"\w+")
+# A date in the text further ahead than this is more likely page/exercise numbers.
+_MAX_TEXT_DATE_AHEAD_DAYS = 60
 
 # Words that only point at exercises/workbooks or at a day, not at a topic.
 _NOISE = {
@@ -57,6 +59,8 @@ def _date_from_text(text: str, assigned: date) -> date | None:
             when = date(assigned.year + 1, month, day)
         except ValueError:
             return None
+    if (when - assigned).days > _MAX_TEXT_DATE_AHEAD_DAYS:
+        return None
     return when
 
 

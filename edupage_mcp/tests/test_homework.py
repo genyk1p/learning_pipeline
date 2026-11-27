@@ -100,3 +100,14 @@ def test_exam_without_any_date_is_ignored():
 def test_invalid_date_in_text_falls_back_to_due():
     res = exam_from_homework("test 31.2.", due=date(2026, 3, 2), assigned=date(2026, 2, 20))
     assert res is not None and res[1] == date(2026, 3, 2)
+
+
+def test_page_and_exercise_numbers_are_not_a_date():
+    # "str. 12. 4. cvičení" is page 12, exercise 4 — not 12 April
+    res = exam_from_homework("Test – PS str. 12. 4. cvičení", due=date(2026, 11, 28), assigned=date(2026, 11, 27))
+    assert res is not None and res[1] == date(2026, 11, 28)
+
+
+def test_far_text_date_falls_back_to_due():
+    res = exam_from_homework("test 12.4.", due=date(2026, 11, 28), assigned=date(2026, 11, 27))
+    assert res is not None and res[1] == date(2026, 11, 28)

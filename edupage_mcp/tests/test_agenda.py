@@ -207,3 +207,13 @@ def test_homework_topic_with_started_folder_shown_once():
     started = [i for i in a.items if i.kind == "in_progress"]
     assert ahead[0].homework_topics == ()
     assert [(i.folder, i.priority) for i in started] == [("workspace/druhy", 3)]
+
+
+def test_one_folder_for_exam_and_bad_grade_is_one_item():
+    g = grade("Čj", 4, days(-1))
+    a = agenda(WEAK_CJ + [g], [exam("Čj", days(3), "edupage:exam:5", "Činný x trpný rod")],
+               topics=[folder(["edupage:exam:5", f"edupage:grade:{g.id}"], path="workspace/rod")])
+    rod = [i for i in a.items if i.folder == "workspace/rod"]
+    assert len(rod) == 1
+    assert rod[0].priority == 1 and rod[0].topic == "Činný x trpný rod"
+    assert set(rod[0].sources) == {"edupage:exam:5", f"edupage:grade:{g.id}"}

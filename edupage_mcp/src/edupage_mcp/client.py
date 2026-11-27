@@ -27,7 +27,15 @@ TIMELINE_LOOKBACK_DAYS = 60
 
 
 class EdupageError(Exception):
-    """EduPage unavailable or changed. The message never contains credentials."""
+    """EduPage unavailable or changed. The message never contains credentials.
+
+    retryable=False: trying again with the same credentials file will not help
+    (wrong password, CAPTCHA, 2FA) and may lock the account behind a CAPTCHA.
+    """
+
+    def __init__(self, message: str, retryable: bool = True) -> None:
+        super().__init__(message)
+        self.retryable = retryable
 
 
 class _NoRetry(EdupageError):
@@ -36,7 +44,10 @@ class _NoRetry(EdupageError):
 
 # Library exceptions that another login attempt cannot fix, with clear messages.
 _FATAL_MESSAGES = {
-    "BadCredentialsException": "wrong EduPage username or password in child_info/edupage.env",
+    "BadCredentialsException": (
+        "wrong EduPage username or password in child_info/edupage.env "
+        "(or EduPage changed its login page)"
+    ),
     "CaptchaException": "EduPage requires a CAPTCHA: log in once in a browser, then retry",
     "SecondFactorFailedException": "EduPage two-factor login failed",
     "InvalidChildException": "EDUPAGE_STUDENT_ID does not belong to this parent account",
@@ -203,7 +214,7 @@ class EdupageClient:
                 return self._fetch_once()
             except _NoRetry as e:
                 self._ep = None
-                raise EdupageError(str(e)) from None
+                raise EdupageError(str(e), retryable=False) from None
             except Exception as e:  # library/network errors of any kind
                 self._ep = None
                 errors.append(self._describe(e))
