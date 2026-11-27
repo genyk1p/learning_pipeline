@@ -4,3 +4,8 @@ workspace/*
 materials/*
 !materials/README.md
 docs/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
