@@ -97,7 +97,13 @@ def test_credentials_repr_hides_values(tmp_path):
     assert_no_secrets(str(creds))
 
 
-@pytest.mark.parametrize("bad_id", ["4_242", "-1", "+5", "12a"])
+def test_credentials_negative_student_id_ok(tmp_path):
+    # EduPage person ids are often negative
+    text = CREDS.replace("EDUPAGE_STUDENT_ID=4242", "EDUPAGE_STUDENT_ID=-4242")
+    assert load_credentials(write(tmp_path, "e.env", text)).student_id == -4242
+
+
+@pytest.mark.parametrize("bad_id", ["4_242", "--1", "-", "+5", "12a"])
 def test_credentials_student_id_digits_only(tmp_path, bad_id):
     text = CREDS.replace("EDUPAGE_STUDENT_ID=4242", f"EDUPAGE_STUDENT_ID={bad_id}")
     with pytest.raises(CredentialsError, match="EDUPAGE_STUDENT_ID"):

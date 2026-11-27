@@ -80,7 +80,8 @@ def load_credentials(path: Path) -> Credentials:
     if missing:
         raise CredentialsError(f"Missing or empty in {path.name}: {', '.join(missing)}")
     raw_id = values["EDUPAGE_STUDENT_ID"]
-    if not (raw_id.isascii() and raw_id.isdigit()):
+    digits = raw_id.removeprefix("-")  # EduPage ids are often negative
+    if not (digits.isascii() and digits.isdigit()):
         raise CredentialsError("EDUPAGE_STUDENT_ID must be a number")
     student_id = int(raw_id)
     return Credentials(
