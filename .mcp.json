@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "edupage": {
+      "type": "stdio",
+      "command": "uv",
+      "args": ["run", "--quiet", "--project", "edupage_mcp", "python", "-m", "edupage_mcp"]
+    }
+  }
+}

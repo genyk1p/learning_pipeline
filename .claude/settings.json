@@ -1,0 +1,16 @@
+{
+  "enableAllProjectMcpServers": true,
+  "permissions": {
+    "allow": [
+      "mcp__edupage__get_agenda",
+      "mcp__edupage__get_subject_averages",
+      "mcp__edupage__get_grades",
+      "mcp__edupage__get_upcoming_exams",
+      "mcp__edupage__get_homework"
+    ],
+    "deny": [
+      "Read(child_info/edupage.env)",
+      "Edit(child_info/edupage.env)"
+    ]
+  }
+}
