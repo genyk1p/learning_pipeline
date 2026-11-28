@@ -4,6 +4,7 @@ workspace/*
 materials/*
 !materials/README.md
 docs/
+.local/
 
 # Python
 .venv/

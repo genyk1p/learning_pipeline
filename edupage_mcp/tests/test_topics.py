@@ -1,6 +1,8 @@
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 from edupage_mcp.topics import scan_topics
 
 HEADER = """<!-- learning-pipeline: generated -->
@@ -100,3 +102,17 @@ def test_sorted_by_folder_name(tmp_path):
     make(ws, "b", HEADER, "- [ ] x")
     make(ws, "a", HEADER, "- [ ] x")
     assert [t.path for t in scan_topics(ws)] == ["workspace/a", "workspace/b"]
+
+
+@pytest.mark.parametrize("heading", ["## Postup", "## Progress", "## Pokrok"])
+def test_progress_heading_in_lesson_language(tmp_path, heading):
+    # Older plans were written with headings translated into the lesson language.
+    ws = tmp_path / "workspace"
+    d = ws / "mihule"
+    d.mkdir(parents=True)
+    (d / "plan.md").write_text(
+        f"# Mihule\n\n- Datum vytvoření: 2026-09-28\n\n{heading}\n\n- [x] Blok 1\n- [x] Test\n\n"
+        "## Deník\n\n## Blok 1\n\n- [ ] not progress\n",
+        encoding="utf-8",
+    )
+    assert scan_topics(ws)[0].status == "done"

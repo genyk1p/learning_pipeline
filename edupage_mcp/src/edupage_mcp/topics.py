@@ -17,7 +17,8 @@ from edupage_mcp.models import TopicFolder, TopicStatus
 
 _FIELD = re.compile(r"^\s*-\s*(Источник|Предмет|Срок|Статус)\s*:\s*(.*?)\s*$")
 _CHECKBOX = re.compile(r"^\s*-\s*\[([ xX])\]")
-_PROGRESS = "## Прогресс"
+# "## Прогресс"; older plans have it translated into the lesson language.
+_PROGRESS = {"## Прогресс", "## Postup", "## Pokrok", "## Progress"}
 
 
 def _parse(text: str) -> tuple[dict[str, str], list[bool]]:
@@ -31,7 +32,7 @@ def _parse(text: str) -> tuple[dict[str, str], list[bool]]:
         if section is None:
             if m := _FIELD.match(line):
                 fields[m[1]] = m[2]
-        elif section == _PROGRESS:
+        elif section in _PROGRESS:
             if m := _CHECKBOX.match(line):
                 checks.append(m[1] != " ")
     return fields, checks
