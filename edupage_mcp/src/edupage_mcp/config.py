@@ -7,18 +7,21 @@ from __future__ import annotations
 
 import os
 import tomllib
+import unicodedata
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
 
 @dataclass(frozen=True)
 class AgendaConfig:
-    weak_average_threshold: float = 2.0  # average > threshold => weak subject
-    bad_grade_min: int = 3  # grade digit >= => bad grade
+    weak_average_threshold: float = 2.2  # average > threshold => weak subject
+    bad_grade_threshold: float = 2.2  # grade value > threshold => bad grade
     bad_grade_window_days: int = 14
     exam_lookahead_days: int = 7
     ahead_lookahead_days: int = 7
     min_grades_for_weak: int = 3
+    # Short subject names left out entirely (grades, tests, homework).
+    ignored_subjects: tuple[str, ...] = ()
 
 
 def load_config(path: Path) -> AgendaConfig:
@@ -31,10 +34,17 @@ def load_config(path: Path) -> AgendaConfig:
     if unknown:
         raise ValueError(f"Unknown keys in {path.name}: {', '.join(unknown)}")
     for key, value in data.items():
+        if key == "ignored_subjects":
+            if not isinstance(value, list) or not all(isinstance(s, str) for s in value):
+                raise ValueError(f"{key} in {path.name} must be a list of subject short names")
+            data[key] = tuple(unicodedata.normalize("NFC", s.strip()) for s in value)
+            continue
         allowed = (int, float) if types[key] == "float" else (int,)
         if isinstance(value, bool) or not isinstance(value, allowed):
             kind = "a number" if types[key] == "float" else "a whole number"
             raise ValueError(f"{key} in {path.name} must be {kind}")
+        if key.endswith("_threshold") and not 1 <= value < 5:
+            raise ValueError(f"{key} in {path.name} must be between 1 and 5 (Czech grade scale)")
     return AgendaConfig(**data)
 
 

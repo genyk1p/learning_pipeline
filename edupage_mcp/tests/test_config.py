@@ -36,8 +36,8 @@ def write(tmp_path: Path, name: str, text: str) -> Path:
 def test_defaults_when_file_missing(tmp_path):
     cfg = load_config(tmp_path / "nope.toml")
     assert cfg == AgendaConfig()
-    assert AgendaConfig().weak_average_threshold == 2.0
-    assert AgendaConfig().bad_grade_min == 3
+    assert AgendaConfig().weak_average_threshold == 2.2
+    assert AgendaConfig().bad_grade_threshold == 2.2
     assert AgendaConfig().bad_grade_window_days == 14
     assert AgendaConfig().exam_lookahead_days == 7
     assert AgendaConfig().ahead_lookahead_days == 7
@@ -47,7 +47,7 @@ def test_defaults_when_file_missing(tmp_path):
 def test_override_from_toml(tmp_path):
     cfg = load_config(write(tmp_path, "a.toml", "bad_grade_window_days = 10\n"))
     assert cfg.bad_grade_window_days == 10
-    assert cfg.weak_average_threshold == 2.0
+    assert cfg.weak_average_threshold == 2.2
 
 
 def test_unknown_key_rejected(tmp_path):
@@ -147,12 +147,12 @@ def test_credentials_secrets_lists_all_values(tmp_path):
 
 def test_config_with_bom(tmp_path):
     p = tmp_path / "a.toml"
-    p.write_bytes(b"\xef\xbb\xbf" + b"bad_grade_min = 4\n")
-    assert load_config(p).bad_grade_min == 4
+    p.write_bytes(b"\xef\xbb\xbf" + b"bad_grade_window_days = 4\n")
+    assert load_config(p).bad_grade_window_days == 4
 
 
 @pytest.mark.parametrize(
-    "line", ['weak_average_threshold = "2.5"', "bad_grade_min = true", "bad_grade_min = 2.5"]
+    "line", ['weak_average_threshold = "2.5"', "bad_grade_threshold = true", "bad_grade_window_days = 2.5"]
 )
 def test_config_wrong_type_rejected(tmp_path, line):
     with pytest.raises(ValueError, match="number"):
@@ -161,6 +161,14 @@ def test_config_wrong_type_rejected(tmp_path, line):
 
 def test_config_int_allowed_for_float_field(tmp_path):
     assert load_config(write(tmp_path, "a.toml", "weak_average_threshold = 2\n")).weak_average_threshold == 2.0
+
+
+def test_project_agenda_toml_loads(tmp_path):
+    from edupage_mcp.config import project_root
+
+    cfg = load_config(project_root() / "config" / "agenda.toml")
+    assert cfg.weak_average_threshold == 2.2
+    assert cfg.bad_grade_threshold == 2.2
 
 
 def test_agenda_to_dict_is_json():
@@ -175,3 +183,37 @@ def test_agenda_to_dict_is_json():
     assert d["today"] == "2026-11-27"
     assert d["items"][0]["date"] == "2026-11-30"
     assert d["items"][0]["sources"] == ["a"]
+
+
+def test_ignored_subjects_default_empty():
+    assert AgendaConfig().ignored_subjects == ()
+
+
+def test_ignored_subjects_from_toml(tmp_path):
+    cfg = load_config(write(tmp_path, "a.toml", 'ignored_subjects = ["Tv", "Vv"]\n'))
+    assert cfg.ignored_subjects == ("Tv", "Vv")
+
+
+@pytest.mark.parametrize("line", ['ignored_subjects = "Tv"', "ignored_subjects = [1]", "ignored_subjects = 3"])
+def test_ignored_subjects_wrong_type_rejected(tmp_path, line):
+    with pytest.raises(ValueError, match="list of subject short names"):
+        load_config(write(tmp_path, "a.toml", line + "\n"))
+
+
+def test_project_agenda_toml_ignores_practical_subjects():
+    from edupage_mcp.config import project_root
+
+    cfg = load_config(project_root() / "config" / "agenda.toml")
+    assert set(cfg.ignored_subjects) == {"Vv", "Tv", "Pč", "Hv"}
+
+
+@pytest.mark.parametrize("line", ["bad_grade_threshold = 22", "weak_average_threshold = 0", "bad_grade_threshold = 5"])
+def test_threshold_out_of_scale_rejected(tmp_path, line):
+    with pytest.raises(ValueError, match="between 1 and 5"):
+        load_config(write(tmp_path, "a.toml", line + "\n"))
+
+
+def test_ignored_subjects_stripped_and_nfc(tmp_path):
+    decomposed = "Pč"  # 'Pč' as P + c + combining caron
+    cfg = load_config(write(tmp_path, "a.toml", f'ignored_subjects = [" Tv ", "{decomposed}"]\n'))
+    assert cfg.ignored_subjects == ("Tv", "Pč")

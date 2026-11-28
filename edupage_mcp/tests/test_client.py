@@ -112,22 +112,22 @@ def edu_grade(grade_n, event_id=11, importance=1.0, verbal=False, max_points=Non
 
 
 def test_points_grade_not_counted():
-    g = normalize_grade(edu_grade(4.0, max_points=10.0), 3)
+    g = normalize_grade(edu_grade(4.0, max_points=10.0), 2.2)
     assert g.value is None and g.bad is False
 
 
 def test_grade_normalized():
-    g = normalize_grade(edu_grade("3+"), 3)
+    g = normalize_grade(edu_grade("3+"), 2.2)
     assert (g.id, g.value, g.bad, g.raw, g.date, g.subject) == ("11", 2.5, True, "3+", date(2026, 11, 26), "Čj")
 
 
 def test_verbal_grade_not_counted():
-    g = normalize_grade(edu_grade(1.0, verbal=True), 3)
+    g = normalize_grade(edu_grade(1.0, verbal=True), 2.2)
     assert g.value is None and g.bad is False
 
 
 def test_missing_importance_defaults_to_one():
-    assert normalize_grade(edu_grade(2.0, importance=None), 3).weight == 1.0
+    assert normalize_grade(edu_grade(2.0, importance=None), 2.2).weight == 1.0
 
 
 class FakeEdupage:

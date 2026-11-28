@@ -211,3 +211,62 @@ def test_transient_error_is_retried_on_next_call(root):
     with pytest.raises(ToolError):
         tools.get_agenda()
     assert tools.get_agenda()["today"]
+
+
+def ignore(root, *subjects):
+    quoted = ", ".join(f'"{s}"' for s in subjects)
+    (root / "config" / "agenda.toml").write_text(f"ignored_subjects = [{quoted}]\n", encoding="utf-8")
+
+
+def test_ignored_subject_left_out_of_agenda_and_averages(root):
+    ignore(root, "M")
+    tools, _, _ = make(root)
+    d = tools.get_agenda()
+    assert all(i["subject"] != "M" for i in d["items"])
+    assert [a["subject"] for a in d["averages"]] == ["Čj"]
+    assert [a["subject"] for a in tools.get_subject_averages()["averages"]] == ["Čj"]
+
+
+def test_ignored_subject_left_out_of_grades_exams_homework(root):
+    ignore(root, "Čj")
+    tools, _, _ = make(root)
+    assert [g["subject"] for g in tools.get_grades()["grades"]] == ["M"]
+    assert tools.get_grades(subject="Čj")["grades"] == []
+    assert tools.get_upcoming_exams()["exams"] == []
+    assert tools.get_homework()["homework"] == []
+
+
+def test_ignored_subjects_change_without_restart(root):
+    tools, client, _ = make(root)
+    assert any(g["subject"] == "M" for g in tools.get_grades()["grades"])
+    ignore(root, "M")
+    assert all(g["subject"] != "M" for g in tools.get_grades()["grades"])
+    assert client.calls == 1  # cached snapshot, filtered on read
+
+
+def test_bad_grade_threshold_change_without_restart(root):
+    tools, _, _ = make(root)
+    assert all(g["bad"] for g in tools.get_grades()["grades"])  # 3 and 4 > 2.2
+    (root / "config" / "agenda.toml").write_text("bad_grade_threshold = 3.5\n", encoding="utf-8")
+    assert {g["raw"]: g["bad"] for g in tools.get_grades()["grades"]} == {"3": False, "4": True}
+
+
+def test_started_topic_of_ignored_subject_left_out(root):
+    for name, src in (("a_m", "edupage:grade:9"), ("b_mine", "child")):
+        d = root / "workspace" / name
+        d.mkdir()
+        (d / "plan.md").write_text(
+            f"# T\n\n- Источник: {src}\n- Предмет: M\n\n## Прогресс\n\n- [ ] Блок 1\n", encoding="utf-8"
+        )
+    ignore(root, "M")
+    tools, _, _ = make(root)
+    folders = [i["folder"] for i in tools.get_agenda()["items"] if i["folder"]]
+    assert folders == ["workspace/b_mine"]  # the child's own topic stays
+
+
+def test_unknown_ignored_subject_warns(root):
+    ignore(root, "M", "TV")
+    tools, _, _ = make(root)
+    for result in (tools.get_agenda(), tools.get_subject_averages()):
+        assert any("TV" in w and "ignored_subjects" in w for w in result["warnings"])
+        assert not any('"M"' in w for w in result["warnings"])

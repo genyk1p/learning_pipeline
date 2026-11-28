@@ -39,19 +39,26 @@ def test_grade_value(raw, expected):
         ("3+", True),
         ("3-", True),
         ("4-", True),
-        ("2-", False),
-        ("+2", False),
+        ("2-", True),
         ("2/3", True),
-        ("1/2", False),
         (3.0, True),
-        (2.0, False),
         (5, True),
+        ("+2", False),
+        ("1-", False),
+        ("1/2", False),
+        ("1/3", False),
+        (2.0, False),
         ("umí", False),
         (None, False),
     ],
 )
 def test_is_bad(raw, expected):
-    assert is_bad(raw, 3) is expected
+    assert is_bad(raw, 2.2) is expected
+
+
+def test_is_bad_uses_threshold():
+    assert is_bad("2", 1.9) is True
+    assert is_bad("2-", 2.5) is False
 
 
 def g(subject: str, value: float | None, weight: float = 1.0) -> Grade:
@@ -81,6 +88,14 @@ def test_weak_needs_min_grades():
 def test_exactly_threshold_not_weak():
     [avg] = subject_averages([g("M", 2), g("M", 2), g("M", 2)], {}, CFG)
     assert avg.weak is False
+
+
+def test_default_weak_threshold_is_2_2():
+    # 2.17 is not weak, 2.33 is.
+    [ok] = subject_averages([g("M", 2), g("M", 2), g("M", 2.5)], {}, CFG)
+    assert ok.weak is False
+    [weak] = subject_averages([g("M", 2), g("M", 2.5), g("M", 2.5)], {}, CFG)
+    assert weak.weak is True
 
 
 def test_skips_none_value_and_zero_weight():

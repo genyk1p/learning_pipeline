@@ -7,6 +7,7 @@ project's CLAUDE.md (in Russian) and talks to the child in Czech.
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -125,6 +126,32 @@ class EdupageTools:
             self._cached = (now, snap)
             return snap
 
+    def _data(self, cfg: AgendaConfig | None = None) -> Snapshot:
+        """The cached snapshot with the current config applied: bad grades by
+        today's threshold, ignored subjects removed (unknown names -> warning)."""
+        cfg = cfg or self._config()
+        snap = self._snapshot()
+        ignored = set(cfg.ignored_subjects)
+        warnings = list(snap.warnings)
+        if unknown := sorted(ignored - set(snap.names)):
+            warnings.append(
+                f"ignored_subjects in config/agenda.toml: {', '.join(unknown)} not found in "
+                f"EduPage (subjects: {', '.join(sorted(snap.names))})"
+            )
+        grades = [
+            replace(g, bad=g.value is not None and g.value > cfg.bad_grade_threshold)
+            for g in snap.grades
+            if g.subject not in ignored
+        ]
+        return replace(
+            snap,
+            grades=grades,
+            exams=[e for e in snap.exams if e.subject not in ignored],
+            homework=[h for h in snap.homework if h.subject not in ignored],
+            names={k: v for k, v in snap.names.items() if k not in ignored},
+            warnings=warnings,
+        )
+
     def _today(self, value: str | None = None) -> date:
         return _parse_day(value, "today") or self._now().date()
 
@@ -133,20 +160,25 @@ class EdupageTools:
     def get_agenda(self, today: str | None = None) -> dict[str, Any]:
         day = self._today(today)
         cfg = self._config()
-        snap = self._snapshot()
-        topics = scan_topics(self._root / "workspace")
+        snap = self._data(cfg)
+        # A started topic of an ignored subject drops out, unless the child brought it.
+        topics = [
+            t for t in scan_topics(self._root / "workspace")
+            if t.subject not in cfg.ignored_subjects or "child" in t.sources
+        ]
         agenda = build_agenda(snap.grades, snap.exams, snap.homework, topics, snap.names, cfg, day)
         return {**agenda.to_dict(), "warnings": list(snap.warnings)}
 
     def get_subject_averages(self) -> dict[str, Any]:
-        snap = self._snapshot()
-        agenda = build_agenda(snap.grades, [], [], [], snap.names, self._config(), self._today())
-        return {"averages": _as_dicts(agenda.averages)}
+        cfg = self._config()
+        snap = self._data(cfg)
+        agenda = build_agenda(snap.grades, [], [], [], snap.names, cfg, self._today())
+        return {"averages": _as_dicts(agenda.averages), "warnings": list(snap.warnings)}
 
     def get_grades(self, subject: str | None = None, since: str | None = None) -> dict[str, Any]:
         first = _parse_day(since, "since")
         rows = [
-            g for g in self._snapshot().grades
+            g for g in self._data().grades
             if (subject is None or g.subject == subject) and (first is None or g.date >= first)
         ]
         rows.sort(key=lambda g: g.date, reverse=True)
@@ -157,14 +189,14 @@ class EdupageTools:
         horizon = days if days is not None else self._config().exam_lookahead_days
         last = today + timedelta(days=horizon)
         rows = sorted(
-            (e for e in self._snapshot().exams if today <= e.date <= last), key=lambda e: e.date
+            (e for e in self._data().exams if today <= e.date <= last), key=lambda e: e.date
         )
         return {"exams": _as_dicts(rows)}
 
     def get_homework(self, subject: str | None = None, since: str | None = None) -> dict[str, Any]:
         first = _parse_day(since, "since")
         rows = [
-            h for h in self._snapshot().homework
+            h for h in self._data().homework
             if (subject is None or h.subject == subject) and (first is None or h.assigned >= first)
         ]
         rows.sort(key=lambda h: h.assigned, reverse=True)

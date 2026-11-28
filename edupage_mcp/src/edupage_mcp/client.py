@@ -82,7 +82,7 @@ def _event_type(event: Any) -> str:
     return str(getattr(t, "value", t))
 
 
-def normalize_grade(g: Any, bad_min: int) -> Grade:
+def normalize_grade(g: Any, bad_threshold: float) -> Grade:
     raw = g.grade_n
     # Verbal grades and point scores ("4 of 10") are not Czech 1-5 grades.
     countable = not getattr(g, "verbal", False) and getattr(g, "max_points", None) is None
@@ -93,7 +93,7 @@ def normalize_grade(g: Any, bad_min: int) -> Grade:
         title=(g.title or "").strip(),
         raw="" if raw is None else str(raw),
         value=grade_value(raw) if countable else None,
-        bad=is_bad(raw, bad_min) if countable else False,
+        bad=is_bad(raw, bad_threshold) if countable else False,
         weight=float(weight),
         date=g.date.date() if hasattr(g.date, "date") else g.date,
     )
@@ -196,7 +196,7 @@ class EdupageClient:
             raise EdupageError("EduPage returned no subject list")
         short_by_id = {str(s.subject_id): s.short for s in subjects}
         names = {s.short: s.name for s in subjects}
-        grades = [normalize_grade(g, self._cfg.bad_grade_min) for g in ep.get_grades()]
+        grades = [normalize_grade(g, self._cfg.bad_grade_threshold) for g in ep.get_grades()]
         events = list(ep.get_notification_history(self._today() - timedelta(days=TIMELINE_LOOKBACK_DAYS)))
         if not grades and any(_event_type(e) == "znamka" for e in events):
             raise EdupageError(

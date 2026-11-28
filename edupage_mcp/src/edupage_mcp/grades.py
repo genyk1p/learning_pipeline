@@ -38,16 +38,10 @@ def grade_value(raw: RawGrade) -> float | None:
     return None
 
 
-def is_bad(raw: RawGrade, bad_min: int) -> bool:
-    """Bad by the bare digit ('3+' is bad, '2-' is not); 'x/y' by the worse digit."""
-    s = _text(raw)
-    if s is None:
-        return False
-    if m := _BETWEEN.match(s):
-        return max(int(m[1]), int(m[2])) >= bad_min
-    if (m := _SIGNED.match(s)) and not (m[1] and m[3]):
-        return int(m[2]) >= bad_min
-    return False
+def is_bad(raw: RawGrade, threshold: float) -> bool:
+    """Bad when the grade's value is above threshold (2.2: '2-' = 2.5 is bad, '+2' = 1.5 is not)."""
+    value = grade_value(raw)
+    return value is not None and value > threshold
 
 
 def subject_averages(
